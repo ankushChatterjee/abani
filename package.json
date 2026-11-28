@@ -1,0 +1,58 @@
+{
+  "name": "abani",
+  "productName": "abani",
+  "version": "0.1.0",
+  "description": "A canvas only AI can paint on. Agents paint over MCP with real brushes and pigments; a physical paint simulation does the rest.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-art",
+    "painting",
+    "paint-simulation",
+    "kubelka-munk",
+    "webgl2",
+    "electron",
+    "claude",
+    "agents"
+  ],
+  "author": "Ankush Chatterjee",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ankushChatterjee/abani.git"
+  },
+  "homepage": "https://github.com/ankushChatterjee/abani#readme",
+  "bugs": {
+    "url": "https://github.com/ankushChatterjee/abani/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist/electron-main.cjs",
+  "scripts": {
+    "build:renderer": "vite build",
+    "build:node": "node scripts/build-node.mjs",
+    "build": "npm run build:renderer && npm run build:node",
+    "start": "npm run build && node scripts/start-electron.mjs",
+    "serve": "npm run build && node dist/server.mjs",
+    "dev:engine": "vite --port 5181",
+    "dev:app": "vite --port 5182",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.5.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "private": true
+}

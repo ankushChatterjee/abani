@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>abani</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="stylesheet" href="./app/styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="topbar chrome" id="topbar">
+        <div class="tb-left">
+          <span class="app-name" id="app-name"></span>
+          <nav class="views" id="views" aria-label="Rooms">
+            <button class="view-tab on" type="button" data-view="studio" aria-pressed="true" title="Studio (G toggles)">studio</button>
+            <button class="view-tab" type="button" data-view="gallery" aria-pressed="false" title="Gallery (G)">gallery</button>
+          </nav>
+          <span class="tb-rule studio-only" aria-hidden="true"></span>
+          <span class="canvas-title studio-only" id="canvas-title">Untitled</span>
+          <span class="badge mock-badge" id="mock-badge" hidden>Mock engine</span>
+        </div>
+
+        <div class="tb-right">
+          <div class="seg speed studio-only" id="speed" role="radiogroup" aria-label="Playback speed"></div>
+
+          <div class="rec-group" id="rec-group">
+            <button class="btn rec-btn" id="rec-btn" type="button" title="Record video (R)">
+              <span class="rec-icon" id="rec-icon"></span>
+              <span class="rec-label" id="rec-label">Record</span>
+            </button>
+            <button class="btn rec-mode" id="rec-mode" type="button" title="Recording mode" aria-haspopup="true" aria-expanded="false">
+              <span id="rec-mode-label">Process</span>
+              <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+          <button class="btn studio-only" id="save-btn" type="button" title="Save full-resolution PNG (S)"><span class="ico" data-icon="save"></span><span class="btn-label">Save</span></button>
+          <span class="tb-sep studio-only" aria-hidden="true"></span>
+          <button class="icon-btn studio-only" id="focus-btn" type="button" title="Focus mode (F)"><span class="ico" data-icon="focus"></span></button>
+          <button class="btn conn-btn" id="conn-btn" type="button" aria-haspopup="true" aria-expanded="false"><span class="conn-dot"></span><span id="conn-label">Connecting…</span></button>
+          <button class="icon-btn" id="help-btn" type="button" title="Keyboard shortcuts (?)" aria-haspopup="true" aria-expanded="false"><span class="ico" data-icon="help"></span></button>
+        </div>
+      </header>
+
+      <div class="body">
+        <main class="stage" id="stage" aria-label="Canvas"></main>
+      </div>
+      <section id="gallery-view" aria-label="Gallery" hidden></section>
+
+      <div class="focus-rec" id="focus-rec" hidden><span class="rec-dot"></span><span id="focus-rec-time">00:00</span></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+    </div>
+    <script type="module" src="./app/main.ts"></script>
+  </body>
+</html>

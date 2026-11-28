@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Engine test bench</title>
+  <style>
+    :root { color-scheme: dark; --bg: #18181a; --panel: #232326; --fg: #e8e6e1; --dim: #9a978f; --accent: #d9a441; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+    header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; background: var(--panel); position: sticky; top: 0; z-index: 2; }
+    button, select { background: #2f2f33; color: var(--fg); border: 1px solid #45454b; border-radius: 6px; padding: 4px 9px; font: inherit; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    #stats { margin-left: auto; font: 12px ui-monospace, monospace; color: var(--accent); white-space: pre; }
+    #wrap { padding: 12px; }
+    #stage { position: relative; display: inline-block; max-width: 100%; box-shadow: 0 6px 30px #000a; }
+    #stage canvas { display: block; max-width: 100%; height: auto; }
+    #labels { position: absolute; inset: 0; pointer-events: none; }
+    #labels span { position: absolute; font-size: 11px; color: #3b352c; background: #f4efe4cc; padding: 0 3px; border-radius: 3px; transform: translateY(-100%); }
+    #mixtable { margin-top: 10px; font: 12px ui-monospace, monospace; }
+    #mixtable td { padding: 2px 8px; }
+    .sw { display: inline-block; width: 34px; height: 14px; vertical-align: middle; border-radius: 2px; }
+    #snap img { max-width: 100%; margin-top: 10px; }
+    #log { color: #f08a7a; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="demo">Demo</button>
+    <button id="brushes">Brushes</button>
+    <button id="mixing">Mixing</button>
+    <button id="water">Watercolour</button>
+    <button id="knife">Impasto</button>
+    <button id="stress">Stress 2048×1536</button>
+    <select id="speed"><option value="1">speed 1</option><option value="4">speed 4</option><option value="instant">instant</option></select>
+    <select id="surface"><option>linen</option><option>cotton</option><option>cold_press</option><option>hot_press</option><option>smooth</option></select>
+    <button id="new">New canvas</button>
+    <button id="dry">Dry</button>
+    <button id="undo">Undo</button>
+    <button id="snapshot">Snapshot</button>
+    <span id="stats"></span>
+  </header>
+  <div id="wrap">
+    <div id="stage"><div id="labels"></div></div>
+    <div id="log"></div>
+    <table id="mixtable"></table>
+    <div id="snap"></div>
+  </div>
+  <script type="module" src="./engine/harness.ts"></script>
+</body>
+</html>

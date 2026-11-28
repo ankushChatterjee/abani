@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+*.log
+
+# Machine-local Claude Code config (contains absolute paths)
+.claude/launch.json
+.claude/settings.local.json
+
+# Licensed font: not redistributable, fetch it from Fontshare (see src/renderer/app/styles.css)
+src/renderer/public/fonts/
+
+# Reference photos are third-party images: keep them local
+docs/reference/

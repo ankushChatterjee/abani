@@ -1,0 +1,193 @@
+/* The gallery: a dark room. Paintings float on black, each glowing faintly with its own colours. */
+
+.gallery-view {
+  --g-bg: #060606;
+  --g-text: #ebe7df;
+  --g-text-2: #9c978f;
+  --g-text-3: #5f5b55;
+  --g-line: rgba(255, 255, 255, 0.07);
+  grid-row: 2;
+  grid-column: 1;
+  position: relative;
+  overflow: hidden;
+  z-index: 3;
+  background: var(--g-bg);
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+.gallery-view.open { opacity: 1; }
+.gallery-view[hidden] { display: none; }
+
+.gv-scroll {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  padding: clamp(40px, 7vh, 80px) clamp(28px, 6vw, 112px) 120px;
+  scrollbar-color: #2a2826 transparent;
+}
+
+/* artist filter: only shown when more than one model has work here */
+.gv-rooms { display: flex; flex-wrap: wrap; gap: 4px 22px; max-width: 1680px; margin: 0 auto 44px; }
+.gv-rooms:empty { display: none; }
+.gv-room {
+  position: relative; padding: 4px 0 7px; border: 0; background: none; cursor: pointer;
+  font: 13px/1.2 var(--sans); letter-spacing: 0.01em; color: var(--g-text-3);
+  transition: color 180ms var(--ease);
+}
+.gv-room sup { margin-left: 5px; font-size: 10px; color: var(--g-text-3); }
+.gv-room::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--g-text);
+  transform: scaleX(0); transform-origin: left; transition: transform 260ms var(--ease);
+}
+.gv-room:hover { color: var(--g-text-2); }
+.gv-room.on { color: var(--g-text); }
+.gv-room.on::after { transform: scaleX(1); }
+
+/* ───────── the works ───────── */
+.gv-wall {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  column-gap: var(--gap, 72px); row-gap: calc(var(--gap, 72px) * 1.2);
+  max-width: 1680px; margin: 0 auto;
+}
+
+.gv-work-card {
+  position: relative; margin: 0; flex: none;
+  opacity: 0; transform: translateY(28px);
+  transition: opacity 900ms var(--ease) var(--delay), transform 1100ms var(--ease) var(--delay);
+}
+.gv-work-card.in { opacity: 1; transform: none; }
+
+.gv-frame {
+  --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 30%;
+  position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in;
+  transform: perspective(1400px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 700ms var(--ease);
+}
+.gv-frame:hover { transition: transform 160ms linear; }
+.gv-frame:focus-visible { outline: 1px solid var(--g-text-2); outline-offset: 10px; }
+
+/* the painting's own light spilling into the dark */
+.gv-glow {
+  position: absolute; inset: 4%; z-index: 0; pointer-events: none;
+  background-size: cover; background-position: center;
+  filter: blur(46px) saturate(1.35);
+  opacity: 0.22;
+  transform: translateZ(0) scale(1.06);
+  transition: opacity 700ms var(--ease), transform 700ms var(--ease);
+}
+.loaded .gv-glow { opacity: 0.3; }
+.gv-frame:hover .gv-glow { opacity: 0.5; transform: translateZ(0) scale(1.12); }
+
+.gv-canvas {
+  position: relative; z-index: 1; display: block; overflow: hidden; background: #111;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 30px 60px -30px rgba(0, 0, 0, 1);
+}
+.gv-canvas img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; transition: opacity 800ms var(--ease);
+}
+.loaded .gv-canvas img { opacity: 1; }
+.gv-sheen {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 1;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 250, 240, 0.16), transparent 45%);
+  mix-blend-mode: soft-light; transition: opacity 400ms var(--ease);
+}
+.gv-frame:hover .gv-sheen { opacity: 1; }
+
+.gv-label { position: relative; z-index: 1; padding: 20px 1px 0; max-width: 100%; }
+.gv-l-title {
+  font: 16px/1.3 var(--serif); color: var(--g-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gv-l-meta {
+  margin-top: 5px; font: 12px/1.4 var(--sans); letter-spacing: 0.01em; color: var(--g-text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.gv-empty { max-width: 1680px; margin: 18vh auto 0; text-align: center; font: 15px/1.6 var(--sans); color: var(--g-text-2); }
+.gv-empty p { margin: 0; }
+.gv-empty .dim { color: var(--g-text-3); font-size: 13px; margin-top: 6px; }
+.gv-empty em { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--g-text-2); }
+
+/* ───────── viewer ───────── */
+.gv-viewer {
+  --g-text: #ebe7df;
+  --g-text-2: #9c978f;
+  --g-text-3: #5f5b55;
+  --g-line: rgba(255, 255, 255, 0.07);
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+  background: #040404; opacity: 0; transition: opacity 260ms var(--ease);
+}
+.gv-viewer.open { opacity: 1; }
+.gv-viewer[hidden] { display: none; }
+.gv-stage { position: relative; min-width: 0; min-height: 0; cursor: crosshair; touch-action: none; }
+.gv-stage.dragging { cursor: grabbing; }
+.gv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gv-hint {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  font: 12px var(--sans); color: var(--g-text-3); white-space: nowrap;
+  opacity: 0; transition: opacity 600ms var(--ease); pointer-events: none;
+}
+.gv-hint.show { opacity: 1; }
+.gv-nav {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 48px; height: 72px; border: 0; background: none; cursor: pointer;
+  color: var(--g-text-3); font: 300 40px/1 var(--sans); transition: color 160ms var(--ease);
+}
+.gv-nav:hover { color: var(--g-text); }
+.gv-prev { left: 10px; }
+.gv-next { right: 10px; }
+
+.gv-card {
+  position: relative; display: flex; flex-direction: column; min-height: 0;
+  background: #0a0a0a; border-left: 1px solid var(--g-line);
+  transform: translateX(24px); transition: transform 420ms var(--ease);
+}
+.gv-viewer.open .gv-card { transform: none; }
+.gv-close {
+  position: absolute; top: 16px; right: 16px; z-index: 1; width: 32px; height: 32px;
+  border: 1px solid var(--g-line); border-radius: 50%; background: none; cursor: pointer;
+  color: var(--g-text-2); font: 17px/1 var(--sans); transition: all 160ms var(--ease);
+}
+.gv-close:hover { color: var(--g-text); border-color: rgba(255, 255, 255, 0.25); }
+.gv-card-scroll { flex: 1; overflow-y: auto; padding: 64px 32px 28px; }
+
+.gv-label-lg { padding: 0 0 26px; border-bottom: 1px solid var(--g-line); }
+.gv-label-lg .gv-artist { font: 11px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--g-text-2); }
+.gv-label-lg .gv-work { margin: 10px 30px 10px 0; font: 28px/1.18 var(--serif); color: var(--g-text-2); }
+.gv-label-lg .gv-work em { font-style: normal; color: var(--g-text); }
+.gv-label-lg .gv-medium { font: 13px/1.4 var(--sans); color: var(--g-text-3); }
+
+.gv-sec { margin-top: 30px; }
+.gv-sec[hidden] { display: none; }
+.gv-sec h3 {
+  margin: 0 0 14px; font: 11px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--g-text-3);
+  display: flex; align-items: center; gap: 12px;
+}
+.gv-sec h3::after { content: ''; flex: 1; height: 1px; background: var(--g-line); }
+
+.gv-brushes { display: grid; gap: 9px; font: 13px/1.3 var(--sans); }
+.gv-brush { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 12px; color: var(--g-text-2); }
+.gv-bar { height: 2px; background: rgba(255, 255, 255, 0.06); position: relative; }
+.gv-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); background: rgba(235, 231, 223, 0.7); }
+.gv-b-n { text-align: right; color: var(--g-text-3); font-variant-numeric: tabular-nums; }
+
+.gv-notes { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--g-line); display: grid; gap: 10px; }
+.gv-notes li { font: italic 15px/1.45 var(--serif); color: var(--g-text-2); }
+
+.gv-actions { display: flex; gap: 10px; padding: 18px 32px 24px; border-top: 1px solid var(--g-line); }
+.gv-btn {
+  flex: 1; text-align: center; padding: 10px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.1); background: transparent;
+  font: 12.5px/1.2 var(--sans); color: var(--g-text-2); text-decoration: none; transition: all 160ms var(--ease);
+}
+.gv-btn:hover { color: var(--g-text); border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.03); }
+
+@media (max-width: 900px) {
+  .gv-viewer { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .gv-card { border-left: 0; border-top: 1px solid var(--g-line); transform: translateY(24px); }
+  .gv-card-scroll { padding-top: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-view, .gv-work-card, .gv-frame, .gv-viewer, .gv-card, .gv-canvas img, .gv-glow { transition: none !important; }
+  .gv-work-card { opacity: 1; transform: none; }
+}
