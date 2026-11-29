@@ -355,3 +355,65 @@ v4 is applied in `src/server/tools.ts`. One portrait, same model and reference. 
 Verdict: v4 is not a clear improvement on v3 for the portrait, on one sample. The remaining faults (likeness, hands, combing) look like the limit of what prompt wording can do. Likely next steps are tools, not text: a reference overlay or grid in `view_canvas`, a side-by-side reference/canvas view, and the engine's bristle work in `paint-beauty.md`.
 
 **Decision (2026-11-28):** `src/server/tools.ts` is back on v3. v4 stays here as a draft only.
+
+## v5: rewritten for Mixbox (2026-11-29, replaced by v6)
+
+Never committed; the parts worth keeping are in v6. Still no suggested colours.
+
+**Delivery fault found.** Claude Code cuts MCP server instructions: 2.1.325 has a 4096-character default in its bundle ("Server instructions truncated from … to … chars"). Ours were 6799 characters, so Claude Code painters got the planning and passes sections but lost most of marks, the checks, mechanics, the audience rules and the credit line. Earlier A/B runs pasted the guidance into the prompt, so they did not show this. Now:
+
+| Part | Where the painter gets it | Size |
+|---|---|---|
+| `INSTRUCTIONS` | server instructions | under 2000 characters |
+| `GUIDE` | `get_studio` result (`guide: false` leaves it out) | about 7000 |
+| oil or watercolour notes | `new_canvas` result, chosen by surface | about 2500 each |
+
+**What the swatches showed on Mixbox**, and the rule each one became:
+
+| Test | Result | Rule |
+|---|---|---|
+| Wall of strokes at random angles (v3's "varied directions") | basketweave | one shared lean, 6-10 close tones, melted borders |
+| Blender: separate strokes across a border / along it / zigzag across it | ribs / edge only softens / smooth gradient | tight zigzag, out and back |
+| Melting a whole jug and lemon | value range collapsed | melt once, dry, restate light and core shadow |
+| Shadow folds into wet pale cloth | bleached out | dry first |
+| Clean colour over wet strong colour | becomes the mixture | dry first, or do it on purpose |
+| Glaze 0.08 / 0.15-0.4 / 0.6 | invisible / glaze / covers | numbers in the guide |
+| Airbrush opacity 0.35 at pressure 0.4 | invisible | opacity 0.6-1, pressure 0.6+ |
+| Watercolour layers and overlaps | each overlap doubles the strength | start at load 0.15-0.35 |
+| Wash stroke that ends inside the picture | dark blob | start and end off the paper |
+| Closed ring stroke | visible seam | run on a quarter turn |
+| One wide petal stroke | round blob | 4-5 lengthwise strokes |
+
+**Paintings.** `docs/review/guide-v5-comparison.jpg`: the lemon and iris briefs. Before: fresh subagents with v3 on Mixbox. After: painted by the author of v5, following it. `docs/review/guide-v5-walls.jpg`: the wall swatch (random angles left, shared lean and blended right). One sample each, and the author knows the engine, so this shows what the rules make possible. It does not show what a fresh agent will do with them; that test is still to run.
+
+- Better: walls, cloth, jug gradient, rounder lemons; luminous sky, richer petals, yellow flags stay yellow.
+- Not better: drawing. The wedge of lemon is weak, the jug's contour wobbles, the iris clumps are sparse, and the lemons painting is softer and less crisp than before.
+
+## v6: detail first, and small (2026-11-29, applied)
+
+User review of v5: the v3 paintings are better (defined shapes, detail, reflections). v5 told painters to melt everything and keep paint thin. The v3 lemons painter's log shows what gave it definition:
+
+| v3 Mixbox painter | Lemons | Irises |
+|---|---|---|
+| Paint calls / strokes | 152 / 777 | 104 / 946 |
+| Calls at 26 px or less | 93 | 39 |
+| Strokes at 26 px or less | 364 | 502 |
+| `dry_canvas` / blender calls | 14 / 7 | 9 / 5 |
+| Load | nearly always 0.8-1 | nearly always 0.8-1, strength set by opacity |
+
+v6 makes that the method: planes, contours, reflections and detail as named passes, full load, frequent drying, blending only at the turn of a form. From v5 it keeps soft backgrounds with one shared lean, zigzag blending, drying before clean colour, and full-strength darks. "Eye for detail" opens the instructions. `docs/review/guide-v6-target.jpg` is the intended look: the v3 lemons replayed with only the wall replaced by the v5 wall. It is a replay, not a test of the v6 text; fresh painters have not tried it yet.
+
+### How long should it be?
+
+- No official MCP size limit was found. The [MCP blog](https://blog.modelcontextprotocol.io/posts/2025-11-03-using-server-instructions/) favours short, task-focused instructions and warns that hosts may not inject them at all.
+- Claude Code cuts server instructions and tool descriptions: 2048 characters from v2.1.84 ([issue](https://claudeissues.com/issue/39106-docs-mcp-docs-do-not-mention-the-2kb-cap-on-tool-descriptions-and-server-instruc)); 4096 in 2.1.325 (read from its bundle).
+- [Anthropic](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents): aim for the smallest set of high-signal tokens, and load detail when it is needed.
+- [IFScale](https://arxiv.org/abs/2507.11538): accuracy falls as instruction count grows and earlier instructions are favoured. It tests keyword instructions, so it supports "fewer, most important first", not an exact number.
+
+Our budget, chosen from that (characters): instructions under 2000, medium notes under 1500, sent once by `new_canvas`. A new rule must replace an old one.
+
+| | v3 | v5 | v6 |
+|---|---|---|---|
+| Always in context | 6799 (cut at 4096) | about 1400 | 1792 |
+| Sent in tool results, per painting | 0 | about 8700 | about 950 |
+| Total | 6799 | about 10,100 | about 2750 |
