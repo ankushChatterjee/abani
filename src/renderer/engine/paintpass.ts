@@ -1,10 +1,10 @@
 /**
  * The paint film and the dab engine.
  *
- * Film: 4 RGBA16F targets of premultiplied KM amounts (see ARCHITECTURE.md, adapted):
- *   F0 = K·d bands 0-2 | F1 = K·d bands 3-5 | F2 = K·d 6,7, S·d | F3 = d, wet·d, gloss·d
+ * Film: 4 RGBA16F targets of premultiplied amounts (pigment.ts says what the latents k0, k1 mean):
+ *   F0 = k0.xyz | F1 = k0.w, k1.xy | F2 = k1.zw, S·d | F3 = d, wet·d, gloss·d
  * Alpha of every target is the blend factor of `dst' = src + dst·(1−a)`, so it cannot hold data;
- * that is why 11 values need 4 targets rather than 3. F0–F2 share the pigment displacement,
+ * that is why 12 values need 4 targets rather than 3. F0–F2 share the pigment displacement,
  * F3 has its own (height scrape), so covering paint does not flatten the relief under it.
  *
  * Per frame: a reservoir scan (per bristle, reads the stroke-start snapshot Ω) works out what each
@@ -17,6 +17,7 @@ import {
   bindTex, unbindTex, scissor, VS_QUAD,
 } from './gl';
 import { HEADER, NOISE } from './glsl';
+import { VARY_GLSL, type OwnPaint } from './pigment';
 import type { Watercolor } from './watercolor';
 import { DAB_STRIDE, DabList, D_FRAC, D_LOAD, D_P, D_R, D_ROW, D_TX, D_TY, D_X, D_Y } from './stroke';
 
@@ -68,6 +69,7 @@ float footprint(vec2 q, float rpx){
 
 const FS_DEPOSIT = `${HEADER}
 ${NOISE}
+${VARY_GLSL}
 ${FOOTPRINT}
 in vec2 vLocal;
 in vec2 vPix;
@@ -130,11 +132,14 @@ void main(){
 
   vec4 K0, K1; float S, loadF;
   if (uScanMode == 1) {
-    int bi = clamp(int(across * ${NB}.0), 0, ${NB - 1});
+    // blend the two nearest bristles: one flat colour per bristle shows as lanes in a wide stroke
+    float bx = clamp(across * ${NB}.0 - 0.5, 0.0, ${NB - 1}.0);
+    int bi = int(bx), bj = min(bi + 1, ${NB - 1});
+    float bf = smoothstep(0.0, 1.0, bx - float(bi));
     int row = int(vB.w + 0.5);
-    vec4 c0 = texelFetch(uScan0, ivec2(bi, row), 0);
-    vec4 c1 = texelFetch(uScan1, ivec2(bi, row), 0);
-    vec4 c2 = texelFetch(uScan2, ivec2(bi, row), 0);
+    vec4 c0 = mix(texelFetch(uScan0, ivec2(bi, row), 0), texelFetch(uScan0, ivec2(bj, row), 0), bf);
+    vec4 c1 = mix(texelFetch(uScan1, ivec2(bi, row), 0), texelFetch(uScan1, ivec2(bj, row), 0), bf);
+    vec4 c2 = mix(texelFetch(uScan2, ivec2(bi, row), 0), texelFetch(uScan2, ivec2(bj, row), 0), bf);
     float vol = max(c2.y, 1e-6);
     K0 = c0 / vol; K1 = c1 / vol; S = c2.x / vol;
     loadF = c2.y / ${LOAD_REF};
@@ -143,8 +148,7 @@ void main(){
   }
   if (uHueJit > 0.0) {
     float hj = (hash11(vB.z * 0.37 + uSeed * 91.0) - 0.5) * 2.0 * uHueJit;
-    K0 *= max(1.0 + hj * vec4(-1.0, -0.714, -0.429, -0.143), 0.2);
-    K1 *= max(1.0 + hj * vec4(0.143, 0.429, 0.714, 1.0), 0.2);
+    varyPaint(K0, K1, 0.0, hj);
   }
   // A full brush lays a smooth body of paint; streaks open up as it empties.
   float hungry = 1.0 - smoothstep(0.35, 1.0, loadF);
@@ -197,6 +201,7 @@ void main(){
 
 const FS_SCAN = `${HEADER}
 ${NOISE}
+${VARY_GLSL}
 uniform sampler2D uRes0, uRes1, uRes2, uOm0, uOm1, uOm2, uOm3;
 uniform vec4 uDab[${CHUNK * 2}];
 uniform int uCount, uRow0;
@@ -222,12 +227,12 @@ void main(){
     float bn = (float(b) + 0.5) / ${NB}.0;
     float cv = vnoise1(bn * 9.0 + uSeed * 31.0) * 0.75 + hash11(float(b) * 3.7 + uSeed * 5.0) * 0.25 - 0.5;
     float hv = vnoise1(bn * 5.0 + uSeed * 57.0 + 11.0) - 0.5;
-    vec4 j0 = max(1.0 + uJit * (cv * 1.3 + hv * vec4(-1.0, -0.714, -0.429, -0.143)), 0.3);
-    vec4 j1 = max(1.0 + uJit * (cv * 1.3 + hv * vec4(0.143, 0.429, 0.714, 1.0)), 0.3);
+    vec4 own0 = uOwn0, own1 = uOwn1;
+    varyPaint(own0, own1, uJit * cv * 1.3, uJit * hv);
     // and fresh paint does not mix evenly into what the brush already holds
     float keep = uKeep * clamp(1.0 - uUnmix * vnoise1(bn * 6.0 + uSeed * 71.0 + 3.0) * 1.2 + uUnmix * 0.35, 0.0, 1.0);
-    r0 = r0 * keep + uOwn0 * j0 * dv;
-    r1 = r1 * keep + uOwn1 * j1 * dv;
+    r0 = r0 * keep + own0 * dv;
+    r1 = r1 * keep + own1 * dv;
     r2 = vec4(r2.x * keep + uOwnS * dv, r2.y * keep + dv, 0.0, 0.0);
     float lim = 1.6 * cap;
     if (r2.y > lim) { float s = lim / r2.y; r0 *= s; r1 *= s; r2.xy *= s; }
@@ -287,12 +292,6 @@ function profileData(): Uint8Array {
     }
   }
   return out;
-}
-
-export interface OwnPaint {
-  /** K per unit thickness (8) and S. */
-  K: Float32Array;
-  S: number;
 }
 
 export interface StrokeUniforms {

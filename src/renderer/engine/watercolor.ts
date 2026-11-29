@@ -1,6 +1,6 @@
 /**
  * Watercolour wet layer, simulated only on wet 64-px tiles (one instanced draw per pass).
- * W0 = suspended K·d bands 0-3, W1 = bands 4-7, W2 = (S·d, water, water·evap, water·granulation).
+ * W0, W1 = suspended pigment latents (k0, k1), W2 = (S·d, water, water·evap, water·granulation).
  *
  * Water moves by gated diffusion; pigment rides the water flux (so it piles up where water
  * evaporates fastest = the rim → edge darkening), diffuses between wet cells (soft bleeding),
@@ -91,7 +91,8 @@ void main(){
     float s = nw / w;
     x.y = nw; x.z *= s; x.w *= s;
   }
-  o0 = max(k0, 0.0); o1 = max(k1, 0.0); o2 = max(x, 0.0);
+  k1.w = max(k1.w, 0.0);
+  o0 = k0; o1 = k1; o2 = max(x, 0.0);
 }`;
 
 /** Adds what settles this step (or everything, when flushing) to the film. */

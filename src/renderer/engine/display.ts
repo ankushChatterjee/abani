@@ -1,15 +1,16 @@
 /**
- * Display: KM film (+ suspended watercolour) over the ground → linear sRGB, lit as a relief
+ * Display: paint film (+ suspended watercolour) over the ground → linear sRGB, lit as a relief
  * (surface tooth filled in by paint + paint thickness) with soft raking light, cavity shading and
  * gloss on thick wet oil. Draws straight into the canvas' default framebuffer, dirty tiles only.
  */
 import { type GL, type Program, type Rect, program, samplers, bindTex, unbindTex, texture, framebuffer, VS_QUAD } from './gl';
 import { type TileMask, type TileDrawer, VS_TILES } from './tiles';
-import { HEADER, KM, NOISE } from './glsl';
+import { HEADER, NOISE } from './glsl';
+import { FILM_GLSL } from './pigment';
 
 const FS = `${HEADER}
 ${NOISE}
-${KM}
+${FILM_GLSL}
 uniform sampler2D uF0, uF1, uF2, uF3, uW0, uW1, uW2, uSurf;
 uniform vec4 uG0, uG1;
 uniform vec2 uSize;
@@ -28,12 +29,7 @@ void main(){
   ivec2 p = ivec2(int(gl_FragCoord.x), int(uSize.y) - 1 - int(gl_FragCoord.y));
   vec4 f0 = texelFetch(uF0, p, 0), f1 = texelFetch(uF1, p, 0), f2 = texelFetch(uF2, p, 0), f3 = texelFetch(uF3, p, 0);
   vec4 w0 = texelFetch(uW0, p, 0), w1 = texelFetch(uW1, p, 0), w2 = texelFetch(uW2, p, 0);
-  vec4 Klo = max(vec4(f0.xyz, f1.x) + w0, 0.0);
-  vec4 Khi = max(vec4(f1.yz, f2.xy) + w1, 0.0);
-  float Sd = max(f2.z + w2.x, 0.0);
-  vec4 Rlo = uG0, Rhi = uG1;
-  if (Sd + dot(Klo + Khi, vec4(1.0)) > 1e-4) { Rlo = kmOver(Klo, Sd, uG0); Rhi = kmOver(Khi, Sd, uG1); }
-  vec3 lin = max(bandsToLinear(Rlo, Rhi), 0.0);
+  vec3 lin = filmColor(vec4(f0.xyz, f1.x) + w0, vec4(f1.yz, f2.xy) + w1, f2.z + w2.x, uG0, uG1);
 
   // relief
   // slopes from a slightly wide stencil (±1 and ±2 px) so streaks read soft, not etched
@@ -81,7 +77,7 @@ export interface DisplayInputs {
   film: WebGLTexture[];
   wet: WebGLTexture[];
   surf: WebGLTexture;
-  ground: Float32Array; // 8 bands
+  ground: Float32Array; // latent (8)
   tooth: number;
   fill: number;
 }

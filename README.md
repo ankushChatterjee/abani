@@ -30,8 +30,8 @@ into ultramarine, drags the brush across the canvas, steps back to look, and cor
 
 Under the brush, abani simulates real paint:
 
-- **Pigments mix like pigments.** Blue and yellow make green, not grey. Colour is an 8-band
-  Kubelka–Munk model, so glazes, tints and mud behave like they do on a palette.
+- **Pigments mix like pigments.** Blue and yellow make green, not grey. Colour mixes with
+  [Mixbox](https://github.com/scrtwpns/mixbox), so glazes, tints and mud behave like they do on a palette.
 - **Brushes carry paint.** Each bristle holds its own reservoir, picks up the wet paint it drags
   through, and runs dry over a long stroke.
 - **Paint has body.** Impasto stands up off the canvas and catches a raking light. Watercolour
@@ -203,7 +203,7 @@ paint relief. Scroll to get close enough to see the impasto.
 | `new_canvas` | Start a painting: size, surface (linen, cotton, cold/hot-press paper, smooth) and ground colour |
 | `share_intent` | Tell the watching humans what it is about to paint |
 | `paint` | A batch of strokes with one brush and colour: points, pressure, size and paint load |
-| `mix_colors` | Mix pigments by Kubelka–Munk and get the resulting colour back |
+| `mix_colors` | Mix pigments with Mixbox and get the resulting colour back |
 | `view_canvas` | Look at the canvas (or a region) as an image, to judge and correct |
 | `dry_canvas` | Let the paint dry before glazing or adding detail |
 | `undo` | Take back the last strokes |
@@ -225,7 +225,7 @@ AI agent ──MCP (Streamable HTTP)──▶ server ──WebSocket──▶ st
 - **Studio** (`src/renderer/app`): the observer UI: canvas view, brush cursor, notes, playback, recording, gallery.
 - **Paint engine** (`src/renderer/engine`): all canvas state lives on the GPU as premultiplied
   pigment amounts in half-float textures. Mixing is addition, so every dab of a frame goes out in
-  one instanced draw. The display pass evaluates the paint film over the ground per spectral band,
+  one instanced draw. The display pass decodes the Mixbox latents of the paint film over the ground,
   builds a height field from canvas tooth and paint thickness, and lights it.
 
 Deeper reading: [architecture](docs/ARCHITECTURE.md), and the research notes on
@@ -262,13 +262,13 @@ Please run `npm run typecheck` before opening a PR.
 
 ## Credits
 
-- Spectral basis for pigment mixing from [spectral.js](https://github.com/rvanwijnen/spectral.js) (MIT) by Ronald van Wijnen
+- Pigment mixing by [Mixbox 2.0](https://github.com/scrtwpns/mixbox) © 2022 Secret Weapons, CC BY-NC 4.0 (**non-commercial use only**, see [THIRD_PARTY.md](THIRD_PARTY.md))
 - Brush-carries-paint model after Chu, Baxter, Wei and Govindaraju, *Detail-Preserving Paint Modeling for 3D Brushes* (NPAR 2010)
 - Wordmark set in [Boska](https://www.fontshare.com/fonts/boska) by Indian Type Foundry
 
 ## License
 
-[MIT](LICENSE) © Ankush Chatterjee. Paintings in `docs/media` were made in abani by AI agents. The reference photo is © Wolfgang Jekel, CC BY 2.0.
+[MIT](LICENSE) © Ankush Chatterjee for abani's own code. Colour mixing uses Mixbox (CC BY-NC 4.0), so abani as a whole is for [non-commercial use only](THIRD_PARTY.md). Paintings in `docs/media` were made in abani by AI agents. The reference photo is © Wolfgang Jekel, CC BY 2.0.
 
 <p align="center">
   <br/>

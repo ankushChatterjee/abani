@@ -1,6 +1,5 @@
 /** All 12 brushes are parameter sets of one dab engine. */
 import type { BrushId, BrushInfo } from '../../shared/protocol';
-import { HIDING } from './pigment';
 
 export const enum Shape {
   Round = 0,
@@ -29,8 +28,6 @@ export interface BrushParams {
   /** Coverage of one pass (0..1) and film thickness of one pass (d units, 1 = full stroke). */
   coverage: number;
   thick: number;
-  /** Scattering power H of the paint. */
-  hiding: number;
   /** 1 = fresh paint pushes the old film away (covers), 0 = pure addition (mixes / glazes). */
   displace: number;
   /** 1 = only wet paint gets displaced (blender must not move dry paint). */
@@ -96,7 +93,6 @@ const base: Omit<BrushParams, 'info'> = {
   spacing: 0.05,
   coverage: 0.93,
   thick: 1.2,
-  hiding: HIDING.oil,
   displace: 0.92,
   wetOnly: 0,
   bristle: 0.6,
@@ -168,19 +164,19 @@ export const BRUSHES: Record<BrushId, BrushParams> = {
     [40, 6, 240], { shape: Shape.Flat, aspect: 0.4, hardness: 0.8, spacing: 0.04, coverage: 0.75, thick: 0.25, bristle: 1, streaks: 1.8, gaps: 0.2, pick: 0.03, run: 0.02, displace: 0.7, ridge: 0, grain: 1, contact: 0.42, gloss: 0.25, taperIn: 0.3, taperOut: 0.8, taperW: 0.15, minSizeP: 0.7 }),
   wash: b('wash', 'Watercolour wash', 'watercolor',
     'Large soft watercolour mop: transparent washes that flow, bleed wet-in-wet, granulate and dry with darker edges. Layer washes for glazes.',
-    [120, 20, 600], { kind: 'water', shape: Shape.Round, hardness: 0.92, spacing: 0.08, coverage: 0.9, thick: 0, hiding: HIDING.watercolor, displace: 0, bristle: 0.12, pick: 0, run: 0.004, water: 1.0, conc: 0.85, evap: 0.22, gran: 0.6, gloss: 0, wet: 0, taperIn: 0.3, taperOut: 0.5, minSizeP: 0.6 }),
+    [120, 20, 600], { kind: 'water', shape: Shape.Round, hardness: 0.92, spacing: 0.08, coverage: 0.9, thick: 0, displace: 0, bristle: 0.12, pick: 0, run: 0.004, water: 1.0, conc: 0.85, evap: 0.22, gran: 0.6, gloss: 0, wet: 0, taperIn: 0.3, taperOut: 0.5, minSizeP: 0.6 }),
   watercolor_round: b('watercolor_round', 'Watercolour round', 'watercolor',
     'Pointed watercolour brush: transparent detail strokes with crisp, darkened edges; dries quickly.',
-    [22, 2, 120], { kind: 'water', shape: Shape.Round, hardness: 0.9, spacing: 0.07, coverage: 0.9, thick: 0, hiding: HIDING.watercolor, displace: 0, bristle: 0.2, pick: 0, run: 0.006, water: 0.55, conc: 1.0, evap: 0.4, gran: 0.4, gloss: 0, wet: 0, taperIn: 1.0, taperOut: 2.0, minSizeP: 0.2, sizeP: 1.0 }),
+    [22, 2, 120], { kind: 'water', shape: Shape.Round, hardness: 0.9, spacing: 0.07, coverage: 0.9, thick: 0, displace: 0, bristle: 0.2, pick: 0, run: 0.006, water: 0.55, conc: 1.0, evap: 0.4, gran: 0.4, gloss: 0, wet: 0, taperIn: 1.0, taperOut: 2.0, minSizeP: 0.2, sizeP: 1.0 }),
   ink: b('ink', 'Ink pen', 'ink',
     'Ink liner / brush pen: crisp dense line, width tapers with pressure and at the ends. Dries instantly.',
-    [4, 0.75, 40], { kind: 'direct', shape: Shape.Round, hardness: 0.96, spacing: 0.08, coverage: 0.995, thick: 1.1, hiding: HIDING.ink, displace: 0.25, bristle: 0, ragged: 0, pick: 0, run: 0, scrape: 0, ridge: 0, contact: 1, gloss: 0.15, wet: 0, taperIn: 2.5, taperOut: 4, minSizeP: 0.15, sizeP: 1.2, flowP: 0.4, lift: 0 }),
+    [4, 0.75, 40], { kind: 'direct', shape: Shape.Round, hardness: 0.96, spacing: 0.08, coverage: 0.995, thick: 1.1, displace: 0.25, bristle: 0, ragged: 0, pick: 0, run: 0, scrape: 0, ridge: 0, contact: 1, gloss: 0.15, wet: 0, taperIn: 2.5, taperOut: 4, minSizeP: 0.15, sizeP: 1.2, flowP: 0.4, lift: 0 }),
   charcoal: b('charcoal', 'Charcoal', 'dry',
     'Charcoal / pencil: grainy dry marks that catch the surface tooth; press harder for darker, fuller marks. Smudge it with the blender.',
-    [10, 1, 80], { kind: 'direct', shape: Shape.Round, aspect: 0.8, hardness: 0.45, spacing: 0.09, coverage: 0.55, thick: 0.12, hiding: HIDING.dry, displace: 0.15, bristle: 0.25, streaks: 2.5, pick: 0, run: 0, scrape: 0, ridge: 0, grain: 1, contact: 0.55, gloss: 0, wet: 0.5, taperIn: 0.4, taperOut: 0.8, minSizeP: 0.55, sizeP: 0.6, flowP: 1.4, lift: 0.3 }),
+    [10, 1, 80], { kind: 'direct', shape: Shape.Round, aspect: 0.8, hardness: 0.45, spacing: 0.09, coverage: 0.55, thick: 0.12, displace: 0.15, bristle: 0.25, streaks: 2.5, pick: 0, run: 0, scrape: 0, ridge: 0, grain: 1, contact: 0.55, gloss: 0, wet: 0.5, taperIn: 0.4, taperOut: 0.8, minSizeP: 0.55, sizeP: 0.6, flowP: 1.4, lift: 0.3 }),
   airbrush: b('airbrush', 'Airbrush', 'oil',
     'Airbrush / soft spray: smooth gradients and glows with no texture; build up gradually.',
-    [80, 6, 600], { kind: 'direct', shape: Shape.Soft, hardness: 0, spacing: 0.07, coverage: 0.45, thick: 0.2, hiding: HIDING.airbrush, displace: 0.45, bristle: 0, ragged: 0, pick: 0, run: 0, scrape: 0, ridge: 0, contact: 1, gloss: 0.1, wet: 0, taperIn: 0, taperOut: 0, minSizeP: 0.8, sizeP: 0.5, flowP: 1.2, lift: 0 }),
+    [80, 6, 600], { kind: 'direct', shape: Shape.Soft, hardness: 0, spacing: 0.07, coverage: 0.45, thick: 0.2, displace: 0.45, bristle: 0, ragged: 0, pick: 0, run: 0, scrape: 0, ridge: 0, contact: 1, gloss: 0.1, wet: 0, taperIn: 0, taperOut: 0, minSizeP: 0.8, sizeP: 0.5, flowP: 1.2, lift: 0 }),
   blender: b('blender', 'Blender', 'none',
     'Clean soft blending brush: adds no paint, smears and softens wet paint (and charcoal) along the stroke. Has no effect on dry paint.',
     [36, 4, 240], { shape: Shape.Round, hardness: 0.45, spacing: 0.04, coverage: 0.85, thick: 0, displace: 0.55, wetOnly: 1, bristle: 0.45, streaks: 1.2, pick: 2.2, run: 2.0, clump: 0.2, scrape: 0, ridge: 0.05, taperIn: 0.5, taperOut: 0.8, minSizeP: 0.6, jitter: 0, unmix: 0.3 }),

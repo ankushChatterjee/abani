@@ -175,21 +175,14 @@ async function stress() {
 }
 
 function mixTable() {
-  const h = (c: string) => P.parseHex(c)!;
-  const one = () => 1;
+  const mix = (a: string, pa: number, b: string, pb: number) => engine.mix({ colors: [{ color: a, parts: pa }, { color: b, parts: pb }] });
   const rows: [string, string, string][] = [
-    ['#002185 + #FCD200 (T=1)', P.toHex(P.mixSrgb([{ rgb: h('#002185'), parts: 1 }, { rgb: h('#FCD200'), parts: 1 }], one)), '#36903F'],
-    ['#0D1B44 : white 1:9 (T=1)', P.toHex(P.mixSrgb([{ rgb: h('#0D1B44'), parts: 1 }, { rgb: h('#ffffff'), parts: 9 }], one)), '#C7DBF0'],
-    ['#FF0000 + white 1:1', P.toHex(P.mixSrgb([{ rgb: h('#FF0000'), parts: 1 }, { rgb: h('#ffffff'), parts: 1 }], one)), '#FF3F49'],
-    ['engine.mix blue+yellow', engine.mix({ colors: [{ color: '#002185', parts: 1 }, { color: '#FCD200', parts: 1 }] }), 'green'],
-    ['engine.mix yellow:black 9:1', engine.mix({ colors: [{ color: '#FCD200', parts: 9 }, { color: '#111111', parts: 1 }] }), 'olive'],
-    ['engine.mix red+green', engine.mix({ colors: [{ color: '#c0281e', parts: 1 }, { color: '#1e7832', parts: 1 }] }), 'neutral'],
+    ['blue + yellow', mix('#002185', 1, '#FCD200', 1), 'green'],
+    ['yellow : black 9:1', mix('#FCD200', 9, '#111111', 1), 'olive'],
+    ['red + green', mix('#c0281e', 1, '#1e7832', 1), 'brown'],
+    ['red + blue', mix('#c0281e', 1, '#1f3c9a', 1), 'purple'],
+    ['red + white', mix('#c0281e', 1, '#ffffff', 1), 'pink'],
   ];
-  const blue = P.srgbToReflectance(h('#2050C0'));
-  const y1 = P.paintFromSrgb(h('#FCD200'), 1, 1), y40 = P.paintFromSrgb(h('#FCD200'), 40, 1);
-  const film = (p: P.Paint, d: number) => P.toHex(P.reflectanceToSrgb(P.filmOver(p.K.map((k) => k * d), p.S * d, blue)));
-  rows.push(['yellow glaze H1 over blue d .05/.2/1/10', [0.05, 0.2, 1, 10].map((d) => film(y1, d)).join(' '), '#2E6586 #5C7E4D #A9AE2E #F3D205']);
-  rows.push(['opaque yellow H40 over blue d .05/.2/.5', [0.05, 0.2, 0.5].map((d) => film(y40, d)).join(' '), '#C8C222 #EFD208 #F9D202']);
   const sw = (s: string) => s.split(' ').filter((c) => c.startsWith('#')).map((c) => `<span class="sw" style="background:${c}"></span>`).join('');
   $('mixtable').innerHTML = rows.map(([a, b, c]) => `<tr><td>${a}</td><td>${sw(b)} ${b}</td><td>${sw(c)} ${c}</td></tr>`).join('');
 }

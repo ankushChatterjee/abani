@@ -25,26 +25,25 @@ directory; nobody edits another team's directory or the contracts.
 
 Research: `docs/research/color-mixing.md`, `docs/research/paint-simulation.md`.
 
-1. **Colour model: 8-band two-constant Kubelka–Munk**, constants derived from spectral.js (MIT).
-   Mixbox is CC BY-NC and is not used. sRGB in → 8-band reflectance → per-paint K and S.
+1. **Colour model: Mixbox 2.0** (`src/renderer/engine/pigment.ts`). sRGB in → latent (4 base pigments + rgb
+   residual). Licence: non-commercial, see `THIRD_PARTY.md`. The earlier 8-band Kubelka–Munk engine is kept
+   on the `kubelka-munk` branch. Re-render the comparison scenes with `node scripts/dev/compare-mixing.mjs OUT`.
 2. **Storage is premultiplied pigment amounts**, so mixing is plain addition:
-   - `kA` RGBA16F: K·d bands 0–3
-   - `kB` RGBA16F: K·d bands 4–7
-   - `mat` RGBA16F: S·d, thickness d, wetness, spare (gloss/medium)
-   All three are written together as MRT with ONE blend equation `dst' = src + dst·(1−a)`
-   (the paint-simulation doc's key trick, applied to KM amounts instead of RGB density):
+   latent·mass (7), transparent pigment, S·d (optical depth), thickness d, wet·d, gloss·d, in four RGBA16F
+   targets (layout in `paintpass.ts`). All four are written together as MRT with ONE blend equation `dst' = src + dst·(1−a)`
+   (the paint-simulation doc's key trick, applied to Mixbox latents instead of RGB density):
    `a→1` displaces (opaque cover / knife scrape), `a→0` adds (wet mixing, glazing). No destination
    read, so every dab of a frame goes out in one instanced draw. Half-float, not 32F: no
    `EXT_float_blend` dependency and half the memory. (If half-float precision bands visibly, 32F is the fallback.)
 3. **One mixed film, no separate dry layer.** "Dry" is wetness = 0: the brush cannot pick it up, and
-   new paint covers or glazes it. Display evaluates the KM finite-thickness film over the ground colour
-   per band, so thin transparent paint shows the ground through it and opaque paint hides it.
+   new paint covers or glazes it. Display mixes the film's latent with the ground's
+   by optical depth, so thin transparent paint shows the ground through it and opaque paint hides it.
 4. **Brush carries paint**: per-bristle reservoir (64–128 texels) that picks up wet paint from a
-   stroke-start snapshot (Chu et al.), mixes by KM, depletes with distance.
+   stroke-start snapshot (Chu et al.), mixes by Mixbox, depletes with distance.
 5. **Watercolour**: a wet layer simulated only inside its bounding box — diffusion, edge darkening,
    granulation in paper valleys, evaporation; pigment settles into the same film on drying.
 6. **Display**: height = surface tooth (filled in by paint) + paint thickness → normals → soft raking
-   light, cavity shading, gloss on wet/thick oil. 8-band → XYZ → sRGB by matrix. Redraw dirty region only.
+   light, cavity shading, gloss on wet/thick oil. Latent → sRGB by Mixbox's polynomial. Redraw dirty region only.
 7. **Performance budget**: 60 fps while animating at 2048×1536 on an M-series laptop. Instanced dabs,
    scissored passes, no per-dab readbacks, no per-frame allocations, undo by region snapshots.
 

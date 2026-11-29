@@ -11,7 +11,7 @@ import { UndoStack } from './undo';
 import { validatePaint, type ValidPaint } from './validate';
 import { TileMask, TileDrawer, TILE } from './tiles';
 import { DabList, DAB_STRIDE, D_R, D_U, D_X, D_Y, D_TX, D_TY, D_P, buildStroke } from './stroke';
-import { paintFromSrgb, transparentFromSrgb, parseHex, srgbToReflectance, mixSrgb, toHex } from './pigment';
+import { parseHex, toHex, paintFor, groundLatent, mixSrgb } from './pigment';
 
 const DEFAULT_SPEC: CanvasSpec = { width: 1536, height: 1152, surface: 'linen', ground: '#f4efe4' };
 const INSTANT_DABS_PER_FRAME = 60000;
@@ -292,8 +292,7 @@ class Engine implements PaintEngine {
       this.pp.reservoirs.forEach((_, id) => this.pp.cleanReservoir(id));
     }
     this.look = SURFACE_LOOK[spec.surface];
-    const rho = srgbToReflectance(g);
-    for (let i = 0; i < 8; i++) this.ground[i] = rho[i];
+    this.ground = groundLatent(g);
     this.dirty.addRect(rect(0, 0, W, H));
     this.flushDisplay();
     this.resolveIdle();
@@ -308,14 +307,10 @@ class Engine implements PaintEngine {
     const v = validatePaint(req, this.spec.width, this.spec.height);
     const b = v.brush;
     const opacity = v.opacity;
-    const conc = b.kind === 'water' ? 1 : 0.015 + 0.985 * Math.pow(opacity, 2.5);
-    const p = b.kind === 'water' || b.info.id === 'ink' ? transparentFromSrgb(v.rgb) : paintFromSrgb(v.rgb, b.hiding);
-    const K = new Float32Array(8);
-    const isBlender = b.info.id === 'blender';
-    for (let i = 0; i < 8; i++) K[i] = isBlender ? 0 : p.K[i] * conc;
+    const own = b.info.id === 'blender' ? { K: new Float32Array(8), S: 0 } : paintFor(v.rgb, b, opacity);
     const su: StrokeUniforms = {
       brush: b,
-      own: { K, S: isBlender ? 0 : p.S * conc },
+      own,
       cover: opacity,
       seed: Math.random(),
       keep: 0,
@@ -599,7 +594,7 @@ class Engine implements PaintEngine {
       j.su.keep = v.cleanBrush ? 0 : 1;
       j.su.dip = isBlender ? 0 : v.cleanBrush ? v.load : v.load * 0.5;
     } else {
-      j.su.keep = isBlender ? 0.4 : 0.3;
+      j.su.keep = isBlender ? 0.15 : 0.3;
       j.su.dip = isBlender ? 0 : v.load * 0.8;
     }
     j.su.seed = (j.su.seed + 0.618034) % 1;

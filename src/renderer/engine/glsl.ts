@@ -1,6 +1,4 @@
 /** Shared GLSL snippets. */
-import { glslAFit } from './pigment';
-
 export const HEADER = `#version 300 es
 precision highp float;
 precision highp int;
@@ -33,21 +31,7 @@ float worley(vec2 p){
 }
 `;
 
-/** Kubelka finite layer over substrate, vec4 = 4 bands. Overflow-free form. */
-export const KM = `
-${glslAFit()}
-vec4 kmOver(vec4 Kd, float Sd, vec4 Rg){
-  Sd = max(Sd, 1e-5);
-  vec4 a = 1.0 + Kd / Sd;
-  vec4 b = max(sqrt(max(a*a - 1.0, 0.0)), 1e-4);
-  vec4 e1 = exp(-b * Sd);
-  vec4 e2 = e1 * e1;
-  vec4 den = (a + b) - (a - b) * e2;
-  vec4 R = (1.0 - e2) / den;
-  vec4 T = 2.0 * b * e1 / den;
-  return R + T * T * Rg / (1.0 - R * Rg);
-}
-vec3 bandsToLinear(vec4 lo, vec4 hi){ return A_LO * lo + A_HI * hi; }
+export const SRGB = `
 vec3 linToSrgb(vec3 c){
   c = clamp(c, 0.0, 1.0);
   return mix(12.92 * c, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c));
