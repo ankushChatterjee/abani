@@ -35,6 +35,15 @@ export interface OwnPaint {
   S: number;
 }
 
+/**
+ * How far a pass pushes the old film aside. A thin pass (opacity o) must leave about 1 − o of it: taking
+ * away more than it lays down thins the film until the ground shows through the glaze.
+ */
+export function displaceFor(b: BrushParams, opacity: number): number {
+  const keep = opacity < 0.9999 ? Math.log(1 - opacity) / Math.log(1 - Math.min(b.coverage, 0.99)) : Infinity;
+  return Math.max(0.02, Math.min(b.displace * Math.min(1, opacity * 1.15), keep));
+}
+
 /** What a brush puts down per unit thickness for this colour and opacity (watercolour ignores opacity here). */
 export function paintFor(rgb: RGB, b: BrushParams, opacity: number): OwnPaint {
   const z = latent(rgb);
@@ -45,7 +54,7 @@ export function paintFor(rgb: RGB, b: BrushParams, opacity: number): OwnPaint {
   else {
     // The deposit pass is dst' = src·a + dst·(1 − a·D); over a full pass of coverage A that leaves
     // (1−A)^D of the old paint and adds `laid` units of the new.
-    const D = Math.max(0.02, b.displace * Math.min(1, opacity * 1.15));
+    const D = displaceFor(b, opacity);
     const stays = Math.pow(1 - Math.min(b.coverage, 0.99), D);
     const laid = (Math.max(b.thick, 0.05) * (1 - stays)) / D;
     // Hide about `opacity` of the ground, and become about that share of the paint left on the canvas.
@@ -94,10 +103,17 @@ vec3 filmColor(vec4 k0, vec4 k1, float S, vec4 g0, vec4 g1){
   return lin;
 }`;
 
-/** GLSL: small colour shift of carried paint. */
+/**
+ * GLSL: small colour variation of carried paint. Done in pigment, as a change of tint strength
+ * (pigment against white) and of the warm/cool balance; the pigment mass stays the same.
+ */
 export const VARY_GLSL = `
 void varyPaint(inout vec4 k0, inout vec4 k1, float darker, float hue){
   float m = dot(k0, vec4(1.0));
-  k1.xyz += m * (-0.08 * darker + 0.05 * hue * vec3(1.0, 0.0, -1.0));
+  float e = 0.16 * darker, w = 0.18 * hue;
+  vec3 c = max(k0.xyz * (1.0 + e) * vec3(1.0 - w, 1.0 + 0.5 * w, 1.0 + w), 0.0);
+  float t = c.x + c.y + c.z;
+  if (t > m) c *= m / t;
+  k0 = vec4(c, max(m - dot(c, vec3(1.0)), 0.0));
 }
 `;

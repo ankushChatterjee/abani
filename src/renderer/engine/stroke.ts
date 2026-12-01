@@ -191,7 +191,7 @@ export function buildStroke(
     const frac = Math.min(1, sp / diam);
     // a pixel is crossed by (footprint length along the stroke / spacing) dabs
     const cov = Math.min(1, sp / Math.max(diam * brush.aspect, 1.2));
-    const flow = fFlow(p) * (0.55 + 0.45 * taper);
+    const flow = fFlow(p) * (1 - brush.fade + brush.fade * taper);
     const alpha = (1 - Math.pow(1 - A, cov)) * flow;
     const thick = Tk * cov * flow;
     const ld = load * Math.exp(-u / runPx);

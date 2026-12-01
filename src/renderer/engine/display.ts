@@ -41,8 +41,9 @@ void main(){
   vec2 g = vec2((hr - hl) * 0.5 + (hr2 - hl2) * 0.25, (hd - hu) * 0.5 + (hd2 - hu2) * 0.25) * 0.5;
   vec3 n = normalize(vec3(-g, 1.0));
   // Linear in the slope, so on average the lighting neither brightens nor darkens the colours.
-  float shade = clamp(1.0 + 0.9 * dot(-g, uLight.xy) / uLight.z, 0.55, 1.45);
-  float cav = clamp(((hl + hr + hu + hd) * 0.25 - hc) * 0.6, 0.0, 0.08);
+  // Kept gentle: strong diffuse relief reads as an emboss filter. Glints carry the rest of the impasto.
+  float shade = clamp(1.0 + 0.5 * dot(-g, uLight.xy) / uLight.z, 0.78, 1.28);
+  float cav = clamp(((hl + hr + hu + hd) * 0.25 - hc) * 0.6, 0.0, 0.025);
   shade *= 1.0 - cav;
 
   float d = f3.x;

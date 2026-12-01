@@ -17,12 +17,15 @@ import {
   bindTex, unbindTex, scissor, VS_QUAD,
 } from './gl';
 import { HEADER, NOISE } from './glsl';
-import { VARY_GLSL, type OwnPaint } from './pigment';
+import { VARY_GLSL, displaceFor, type OwnPaint } from './pigment';
 import type { Watercolor } from './watercolor';
-import { DAB_STRIDE, DabList, D_FRAC, D_LOAD, D_P, D_R, D_ROW, D_TX, D_TY, D_X, D_Y } from './stroke';
+import { DAB_STRIDE, DabList, D_FRAC, D_LOAD, D_P, D_R, D_ROW, D_TX, D_TY, D_U, D_X, D_Y } from './stroke';
 
 export const NB = 64; // bristles per brush
 const CHUNK = 32; // dabs per scan pass
+/** Levelling steps per stroke (even, so the result ends in the film) and rate (explicit scheme: stable below 1/32). */
+const LEVEL_STEPS = 10;
+const LEVEL_RATE = 0.0135;
 /** Reservoir volume that counts as a normally (load 0.7) loaded bristle. */
 const LOAD_REF = 0.7;
 
@@ -36,6 +39,7 @@ uniform vec2 uSize;
 uniform float uAspect;
 out vec2 vLocal;
 out vec2 vPix;
+out float vArc;
 flat out vec4 vB;
 flat out vec4 vC;
 flat out vec4 vD;
@@ -47,6 +51,8 @@ void main(){
   vec2 p = iA.xy + t * local.x + n * local.y;
   vLocal = local / vec2(max(r * uAspect, 0.6), r);
   vPix = p;
+  // arc position of the pixel, not of the dab: all dabs covering a pixel see the same bristles there
+  vArc = iB.z + local.x;
   vB = iB; vC = iC; vD = iD;
   gl_Position = vec4(p / uSize * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -54,9 +60,11 @@ void main(){
 const FOOTPRINT = `
 uniform int uShape;
 uniform float uHard;
-float footprint(vec2 q, float rpx){
+float footprint(vec2 q, float rpx, float soft){
   vec2 a = abs(q);
-  float e = max(mix(0.45, 0.03, uHard), 1.2 / max(rpx, 0.5));
+  // soft = 0 keeps only an antialiased rim
+  float e = max(mix(0.03, mix(0.45, 0.03, uHard), soft), mix(2.5, 1.2, soft) / max(rpx, 0.5));
+  e = min(e, 1.0);
   float r;
   if (uShape == ${Shape.Round}) r = length(q);
   else if (uShape == ${Shape.Flat}) r = pow(pow(a.x, 6.0) + pow(a.y, 6.0), 1.0/6.0);
@@ -73,6 +81,7 @@ ${VARY_GLSL}
 ${FOOTPRINT}
 in vec2 vLocal;
 in vec2 vPix;
+in float vArc;
 flat in vec4 vB;
 flat in vec4 vC;
 flat in vec4 vD;
@@ -85,7 +94,7 @@ uniform float uT, uDisplace, uWetOnly, uBristle, uStreaks, uGaps, uRidge, uScrap
 uniform float uGloss, uWet, uFill, uSeed, uCoverMul, uRagged, uCover, uLift;
 uniform sampler2D uShapeTex, uGrainTex;
 uniform int uUseShape, uUseGrain;
-uniform float uGrainScale, uGrainDepth, uHueJit;
+uniform float uGrainScale, uGrainDepth, uHueJit, uCrisp;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
 layout(location=2) out vec4 o2;
@@ -94,7 +103,11 @@ layout(location=3) out vec4 o3;
 void main(){
   float rpx = vB.x;
   // ragged bristle-tip edge
-  float edgeN = texture(uProfile, vec2(atan(vLocal.y, vLocal.x) * 0.31 + uSeed, vB.z * 0.0013)).r;
+  float edgeN = texture(uProfile, vec2(uSeed + (vLocal.y > 0.0 ? 0.37 : 0.0), vArc * 0.0035)).r;
+  ivec2 ip = clamp(ivec2(vPix), ivec2(0), ivec2(uSize) - 1);
+  vec4 om = texelFetch(uOm3, ip, 0);
+  float dOld = om.x;
+  float wf = dOld > 1e-3 ? clamp(om.y / dOld, 0.0, 1.0) : 0.0;
   float m;
   if (uUseShape == 1) {
     // imported tip image (white = paint), turned by the dab's own rotation
@@ -102,7 +115,9 @@ void main(){
     vec2 st = mat2(cr, sr, -sr, cr) * vLocal * 0.5 + 0.5;
     m = (any(lessThan(st, vec2(0.0))) || any(greaterThan(st, vec2(1.0)))) ? 0.0 : texture(uShapeTex, st).r;
   } else {
-    m = footprint(vLocal * (1.0 + (edgeN - 0.5) * uRagged), rpx);
+    // Dry paint cannot mix, so a soft edge over it would only be a thin tint of both colours (a pink or
+    // cyan fringe). Edges of oil brushes are crisp over dry paint and soften into wet paint.
+    m = footprint(vLocal * (1.0 + (edgeN - 0.5) * uRagged), rpx, mix(1.0, wf, uCrisp));
   }
   // imported grain, fixed to the canvas like a paper texture
   if (uUseGrain == 1) m *= mix(1.0, texture(uGrainTex, vPix / uGrainScale).r, uGrainDepth);
@@ -110,13 +125,13 @@ void main(){
   // Bristles are not rails: they drift sideways along the stroke and splay with pressure, so the
   // streaks wander and the colour bands they carry wander with them.
   float splay = 0.05 + 0.07 * clamp(vB.y, 0.0, 1.2);
-  float wob = gnoise(vec2(vB.z / (rpx * 2.2 + 6.0) + uSeed * 31.0, vLocal.y * 1.6 + uSeed * 23.0)) * splay * step(0.2, uBristle);
+  float wob = gnoise(vec2(vArc / (rpx * 2.2 + 6.0) + uSeed * 31.0, vLocal.y * 1.6 + uSeed * 23.0)) * splay * step(0.2, uBristle);
   float yb = vLocal.y + wob;
   float across = clamp(yb * 0.5 + 0.5, 0.0, 1.0);
   // Streak texture coordinate: bristles are a fixed-ish pixel width (bigger brush = a few coarser bristles).
   float bristlePx = 0.55 + 0.11 * sqrt(rpx);
   float ax = yb * rpx / bristlePx / 256.0 * uStreaks + uSeed;
-  float prof = texture(uProfile, vec2(ax, vB.z * 0.0022 + uSeed * 1.7)).r;
+  float prof = texture(uProfile, vec2(ax, vArc * 0.0022 + uSeed * 1.7)).r;
   // Each bristle (well, clump) has its own moment of leaving the canvas at the end of the stroke
   // and of touching down at the start: ragged, streaky ends instead of a stamped edge.
   float bh = texture(uProfile, vec2(ax * 0.5 + 0.37, uSeed * 2.3 + 0.5)).r;
@@ -124,11 +139,6 @@ void main(){
   m *= 1.0 - smoothstep(bh * 0.85 + 0.05, bh * 0.85 + 0.25, liftE);
   m *= 1.0 - smoothstep(bh * 0.9 + 0.1, bh * 0.9 + 0.3, liftS);
   if (m < 0.004) discard;
-
-  ivec2 ip = clamp(ivec2(vPix), ivec2(0), ivec2(uSize) - 1);
-  vec4 om = texelFetch(uOm3, ip, 0);
-  float dOld = om.x;
-  float wf = dOld > 1e-3 ? clamp(om.y / dOld, 0.0, 1.0) : 0.0;
 
   vec4 K0, K1; float S, loadF;
   if (uScanMode == 1) {
@@ -140,6 +150,21 @@ void main(){
     vec4 c0 = mix(texelFetch(uScan0, ivec2(bi, row), 0), texelFetch(uScan0, ivec2(bj, row), 0), bf);
     vec4 c1 = mix(texelFetch(uScan1, ivec2(bi, row), 0), texelFetch(uScan1, ivec2(bj, row), 0), bf);
     vec4 c2 = mix(texelFetch(uScan2, ivec2(bi, row), 0), texelFetch(uScan2, ivec2(bj, row), 0), bf);
+    if (uT <= 0.0) {
+      // A mop's soft hairs share paint sideways; without this every bristle smears in its own lane
+      // and nothing softens across the stroke.
+      c0 = c1 = c2 = vec4(0.0);
+      float ws = 0.0;
+      for (int t = -4; t <= 4; t++) {
+        float w = exp(-float(t * t) / 7.0);
+        ivec2 q = ivec2(clamp(bi + t * 7, 0, ${NB - 1}), row);
+        c0 += w * texelFetch(uScan0, q, 0);
+        c1 += w * texelFetch(uScan1, q, 0);
+        c2 += w * texelFetch(uScan2, q, 0);
+        ws += w;
+      }
+      c0 /= ws; c1 /= ws; c2 /= ws;
+    }
     float vol = max(c2.y, 1e-6);
     K0 = c0 / vol; K1 = c1 / vol; S = c2.x / vol;
     loadF = c2.y / ${LOAD_REF};
@@ -156,7 +181,7 @@ void main(){
   if (uGaps > 0.0) bristle *= smoothstep(uGaps - 0.06, uGaps + 0.06, prof);
   float sAmt = uBristle * (0.35 + 1.1 * hungry);
   // uneven loading along the stroke: paint goes on thicker and thinner in long slow waves
-  float lf = vnoise1(vB.z / (rpx * 5.0 + 24.0) + uSeed * 50.0 + across * 1.7);
+  float lf = vnoise1(vArc / (rpx * 5.0 + 24.0) + uSeed * 50.0 + across * 1.7);
 
   // Contact with the tooth: the brush reaches down to 1-depth; existing paint fills valleys.
   vec2 uv = vPix / uSize;
@@ -186,7 +211,7 @@ void main(){
 
   // Relief: bristle grooves, rim ridges where paint is pushed aside, knife flattening.
   float side = vLocal.y > 0.0 ? 1.0 : 0.0;
-  float rimVar = 0.35 + 1.3 * vnoise1(vB.z * 0.045 + side * 17.0 + uSeed * 40.0);
+  float rimVar = 0.35 + 1.3 * vnoise1(vArc * 0.045 + side * 17.0 + uSeed * 40.0);
   float rim = smoothstep(0.7, 0.97, abs(vLocal.y)) * m * rimVar;
   // dabs overlap more at the centre line of a round footprint; divide by the chord so the top is flat
   float chord = (uShape == ${Shape.Flat} || uShape == ${Shape.Knife}) ? 1.0 : sqrt(max(1.0 - vLocal.y * vLocal.y, 0.12));
@@ -194,9 +219,48 @@ void main(){
   add += uRidge * vC.y * rim * contact * min(loadF, 1.5) * 2.0;
   // brushing through wet paint moves it around rather than piling it up
   float a3 = clamp(uScrape * m * press + 0.5 * a * wf * (1.0 - uWetOnly), 0.0, 0.95);
-  float slab = uT * clamp(loadF, 0.0, 1.5) * 0.7 * (0.7 + 0.6 * vnoise1(vB.z * 0.02 + across * 3.0 + uSeed * 9.0));
+  float slab = uT * clamp(loadF, 0.0, 1.5) * 0.7 * (0.7 + 0.6 * vnoise1(vArc * 0.02 + across * 3.0 + uSeed * 9.0));
   float dSrc = add + a3 * slab * (1.0 - rim);
   o3 = vec4(dSrc, dSrc * uWet, dSrc * uGloss, a3);
+}`;
+
+/**
+ * Levelling: fresh paint flows under surface tension before it sets. Thin-film flow damps a ripple by
+ * wavelength^-4 (Orchard), so 2-4 px combing melts while broad ridges and knife slabs stay.
+ * Drawn as a ribbon along the stroke, ping-ponging F3 between the film and Ω. The quads do not blend:
+ * wherever they overlap they write (almost) the same value.
+ */
+const VS_LEVEL = `${HEADER}
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec4 iA; // x, y, tx, ty
+layout(location=2) in vec4 iB; // radius, half length, -, -
+uniform vec2 uSize;
+out float vSide;
+void main(){
+  vec2 t = iA.zw, n = vec2(-t.y, t.x);
+  vSide = aCorner.y;
+  gl_Position = vec4((iA.xy + t * aCorner.x * iB.y + n * aCorner.y * iB.x) / uSize * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FS_LEVEL = `${HEADER}
+uniform sampler2D uF3;
+uniform vec2 uSize;
+uniform float uRate;
+in float vSide;
+out vec4 o;
+float H(ivec2 p){ return texelFetch(uF3, clamp(p, ivec2(0), ivec2(uSize) - 1), 0).x; }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 f = texelFetch(uF3, p, 0);
+  o = f;
+  if (f.x < 1e-3 || f.y < 1e-3) return;
+  const ivec2 X = ivec2(1, 0), Y = ivec2(0, 1);
+  float bih = 20.0 * f.x - 8.0 * (H(p+X) + H(p-X) + H(p+Y) + H(p-Y))
+    + 2.0 * (H(p+X+Y) + H(p+X-Y) + H(p-X+Y) + H(p-X-Y))
+    + H(p+2*X) + H(p-2*X) + H(p+2*Y) + H(p-2*Y);
+  float mob = clamp(f.y / f.x, 0.0, 1.0) * smoothstep(0.1, 0.8, f.x) * (1.0 - smoothstep(0.8, 1.0, abs(vSide)));
+  float d = max(f.x - uRate * mob * bih, 0.35 * f.x);
+  o.xyz = f.xyz * (d / f.x);
 }`;
 
 const FS_SCAN = `${HEADER}
@@ -313,6 +377,8 @@ export class PaintPass {
   maxFrameDabs: number;
   private depProg: Program;
   private scanProg: Program;
+  private levelProg: Program;
+  private ribbon = new Float32Array(DAB_STRIDE * 64);
   private vao: WebGLVertexArrayObject;
   private inst: WebGLBuffer;
   private profile: WebGLTexture;
@@ -327,6 +393,8 @@ export class PaintPass {
     samplers(gl, this.depProg, ['uOm3', 'uSurf', 'uProfile', 'uScan0', 'uScan1', 'uScan2', 'uShapeTex', 'uGrainTex']);
     this.scanProg = program(gl, VS_QUAD, FS_SCAN, 'scan');
     samplers(gl, this.scanProg, ['uRes0', 'uRes1', 'uRes2', 'uOm0', 'uOm1', 'uOm2', 'uOm3']);
+    this.levelProg = program(gl, VS_LEVEL, FS_LEVEL, 'level');
+    samplers(gl, this.levelProg, ['uF3']);
     this.scan = texSet(gl, 3, NB, this.maxFrameDabs + 1, gl.RGBA32F);
     for (const id of Object.keys(BRUSHES) as BrushId[]) if (BRUSHES[id].kind === 'oil') this.reservoir(id);
 
@@ -465,7 +533,7 @@ export class PaintPass {
     gl.uniform4f(u.uOwn1, K[4], K[5], K[6], K[7]);
     gl.uniform1f(u.uOwnS, su.own.S);
     gl.uniform1f(u.uT, br.thick);
-    gl.uniform1f(u.uDisplace, br.displace * Math.min(1, su.cover * 1.15));
+    gl.uniform1f(u.uDisplace, displaceFor(br, su.cover));
     gl.uniform1f(u.uWetOnly, br.wetOnly);
     gl.uniform1f(u.uBristle, br.bristle);
     gl.uniform1f(u.uStreaks, br.streaks);
@@ -490,6 +558,7 @@ export class PaintPass {
     gl.uniform1f(u.uGrainScale, br.grainScale);
     gl.uniform1f(u.uGrainDepth, br.grainDepth);
     gl.uniform1f(u.uHueJit, br.hueJitter);
+    gl.uniform1f(u.uCrisp, scanMode && br.wetOnly < 0.5 ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     gl.bindVertexArray(null);
@@ -549,6 +618,60 @@ export class PaintPass {
     }
     gl.bindVertexArray(null);
     unbindTex(gl, 7);
+  }
+
+  /**
+   * Let the wet paint of a finished stroke level. `r` is everything the stroke touched; only pixels
+   * under the stroke itself change. Uses Ω's F3 as the second buffer, so call it between strokes only.
+   */
+  level(dabs: DabList, br: BrushParams, r: Rect) {
+    if (br.level <= 0 || dabs.count === 0 || r.w <= 0 || r.h <= 0) return;
+    const gl = this.gl, d = dabs.data;
+    // thin the dabs out to a ribbon of quads about half a radius apart
+    let n = 0, last = -Infinity;
+    const out = (k: number) => {
+      if (n >= this.maxFrameDabs) return;
+      const s = k * DAB_STRIDE, rad = d[s + D_R];
+      if ((n + 1) * DAB_STRIDE > this.ribbon.length) {
+        const g = new Float32Array(this.ribbon.length * 2);
+        g.set(this.ribbon);
+        this.ribbon = g;
+      }
+      const o = n * DAB_STRIDE;
+      this.ribbon[o] = d[s + D_X]; this.ribbon[o + 1] = d[s + D_Y]; this.ribbon[o + 2] = d[s + D_TX]; this.ribbon[o + 3] = d[s + D_TY];
+      this.ribbon[o + 4] = rad;
+      this.ribbon[o + 5] = Math.min(rad * Math.max(1, br.aspect), Math.max(rad * br.aspect, 0.4 * rad + 1));
+      last = d[s + D_U];
+      n++;
+    };
+    const step = dabs.press ? Infinity : 0.5;
+    for (let k = 0; k < dabs.count; k++) {
+      if (k === 0 || k === dabs.count - 1 || d[k * DAB_STRIDE + D_U] - last >= step * d[k * DAB_STRIDE + D_R]) out(k);
+    }
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.film.single[3]);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.omega.single[3]);
+    gl.blitFramebuffer(r.x, r.y, r.x + r.w, r.y + r.h, r.x, r.y, r.x + r.w, r.y + r.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ribbon, 0, n * DAB_STRIDE);
+    const p = this.levelProg;
+    gl.useProgram(p.prog);
+    gl.uniform2f(p.u.uSize, this.W, this.H);
+    gl.uniform1f(p.u.uRate, LEVEL_RATE * br.level);
+    gl.viewport(0, 0, this.W, this.H);
+    scissor(gl, r);
+    gl.bindVertexArray(this.vao);
+    for (let i = 0; i < LEVEL_STEPS; i++) {
+      const toFilm = i % 2 === 1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, (toFilm ? this.film : this.omega).single[3]);
+      bindTex(gl, 0, (toFilm ? this.omega : this.film).tex[3]);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      unbindTex(gl, 1);
+    }
+    gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** Mark all paint dry (wetness channel of F3 → 0). */

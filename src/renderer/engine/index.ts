@@ -116,6 +116,7 @@ class Engine implements PaintEngine {
   private fresh!: TileMask;
   private drawer!: TileDrawer;
   private frameRect = rect();
+  private strokeRect = rect();
   private tileRect = rect();
   private busy = false;
   private simTime = 0;
@@ -603,6 +604,7 @@ class Engine implements PaintEngine {
     this.omegaTiles.clear();
     this.emitted = 0;
     this.firstChunk = true;
+    this.strokeRect.w = this.strokeRect.h = 0;
     this.phase = 'stroke';
     this.t = 0;
     const L = d.length;
@@ -614,6 +616,7 @@ class Engine implements PaintEngine {
 
   private endStroke() {
     const j = this.job!;
+    if (j.v.brush.kind === 'oil') this.pp.level(this.dabs, j.v.brush, this.strokeRect);
     this.strokeCount++;
     j.stroke++;
     if (j.stroke < j.v.strokes.length) {
@@ -740,6 +743,7 @@ class Engine implements PaintEngine {
       this.pp.draw(this.dabs, k0, k1, j.su, this.firstChunk, this.surf!, this.look.fill, fr, this.wc, this.simTime);
       this.firstChunk = false;
       this.dirty.addRect(fr);
+      unionInto(this.strokeRect, fr.x, fr.y, fr.x + fr.w, fr.y + fr.h);
     }
     this.emitted = k1;
     this.stats.dabs += k1 - k0;

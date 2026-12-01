@@ -67,6 +67,10 @@ export interface BrushParams {
   jitter: number;
   /** How unevenly fresh paint mixes with what is already on the brush, per bristle (0 = evenly). */
   unmix: number;
+  /** How far the taper thins the mark: 0.45 keeps about half the paint at the ends, 1 fades to nothing. */
+  fade: number;
+  /** How readily the laid paint levels out after the stroke (0 = every groove stays, 1 = fine combing melts). */
+  level: number;
   /** Bristles lift off one by one at the end of a stroke (0 = clean cut-off). */
   lift: number;
   /** Imported (texture) brushes: tip image and grain image URLs, grain size in px and strength. */
@@ -121,12 +125,20 @@ const base: Omit<BrushParams, 'info'> = {
   jitter: 0.4,
   unmix: 0.7,
   lift: 1,
+  fade: 0.45,
+  level: 1,
   grainScale: 256,
   grainDepth: 0,
   rotRandom: 0,
   scatter: 0,
   hueJitter: 0,
 };
+
+/**
+ * Opaque oil brushes push wet paint almost fully aside and mix through what their bristles pick up.
+ * Mixbox models tinting strength: even a tenth of blue left underneath would turn yellow green at once.
+ */
+const COVERS = { coverage: 0.975, displace: 1, pick: 0.12 };
 
 function b(
   id: BrushId,
@@ -146,22 +158,22 @@ function b(
 export const BRUSHES: Record<BrushId, BrushParams> = {
   round: b('round', 'Round bristle', 'oil',
     'General-purpose round hog-bristle oil brush. Visible bristle streaks, picks up and drags wet paint, runs dry on long strokes.',
-    [24, 2, 200], {}),
+    [24, 2, 200], COVERS),
   flat: b('flat', 'Flat bristle', 'oil',
     'Flat oil brush held broadside to the stroke: wide blocky strokes with a crisp chisel edge and strong streaks. Width follows stroke direction.',
-    [36, 4, 240], { shape: Shape.Flat, aspect: 0.28, hardness: 0.88, spacing: 0.035, bristle: 0.75, streaks: 1.6, thick: 0.9, ridge: 0.15, scrape: 0.06, taperIn: 0.3, taperOut: 0.8, taperW: 0.12, minSizeP: 0.7 }),
+    [36, 4, 240], { ...COVERS, shape: Shape.Flat, aspect: 0.28, hardness: 0.88, spacing: 0.035, bristle: 0.75, streaks: 1.6, thick: 0.9, ridge: 0.15, scrape: 0.06, taperIn: 0.3, taperOut: 0.8, taperW: 0.12, minSizeP: 0.7 }),
   filbert: b('filbert', 'Filbert', 'oil',
     'Rounded flat oil brush: soft-edged, organic strokes, good for skin, clouds and petals.',
-    [30, 4, 200], { shape: Shape.Filbert, aspect: 0.55, hardness: 0.6, spacing: 0.04, bristle: 0.5, streaks: 1.3, ridge: 0.2, taperIn: 0.5, taperOut: 1.0, taperW: 0.6, minSizeP: 0.5 }),
+    [30, 4, 200], { ...COVERS, shape: Shape.Filbert, aspect: 0.55, hardness: 0.6, spacing: 0.04, bristle: 0.5, streaks: 1.3, ridge: 0.2, taperIn: 0.5, taperOut: 1.0, taperW: 0.6, minSizeP: 0.5 }),
   fan: b('fan', 'Fan', 'oil',
     'Fan brush with sparse separated bristles: grass, foliage, hair, fur and soft feathered blending.',
     [60, 10, 300], { shape: Shape.Fan, aspect: 0.16, hardness: 0.55, spacing: 0.03, coverage: 0.97, thick: 0.5, bristle: 1, streaks: 0.55, gaps: 0.5, pick: 0.08, run: 0.03, displace: 0.6, ridge: 0.08, gloss: 0.45, taperIn: 0.3, taperOut: 0.6, taperW: 0.2, minSizeP: 0.75 }),
   palette_knife: b('palette_knife', 'Palette knife', 'oil',
     'Steel palette knife: lays thick flat impasto slabs with hard edges and ridges, marbles colours, scrapes when lightly loaded.',
-    [48, 8, 240], { shape: Shape.Knife, aspect: 0.22, hardness: 1, spacing: 0.025, coverage: 0.995, thick: 2.4, displace: 0.95, bristle: 0.03, streaks: 0.2, pick: 0.35, run: 0.012, clump: 0.03, scrape: 0.5, ridge: 0.35, ragged: 0.25, contact: 0.75, gloss: 0.85, taperIn: 0.1, taperOut: 0.2, taperW: 0, minSizeP: 0.85, sizeP: 0.4, jitter: 0.06, unmix: 0.95, lift: 0.35 }),
+    [48, 8, 240], { shape: Shape.Knife, aspect: 0.22, hardness: 1, spacing: 0.025, coverage: 0.995, thick: 2.4, displace: 0.95, bristle: 0.03, streaks: 0.2, pick: 0.35, run: 0.012, clump: 0.03, scrape: 0.5, ridge: 0.35, ragged: 0.1, contact: 0.75, gloss: 0.85, taperIn: 0.1, taperOut: 0.2, taperW: 0, minSizeP: 0.85, sizeP: 0.4, jitter: 0.06, unmix: 0.95, lift: 0.35, level: 0.4 }),
   dry_brush: b('dry_brush', 'Dry brush', 'oil',
     'Nearly dry bristle brush: broken colour that only catches the peaks of the canvas tooth. Scumbling, texture, highlights on rough surfaces.',
-    [40, 6, 240], { shape: Shape.Flat, aspect: 0.4, hardness: 0.8, spacing: 0.04, coverage: 0.75, thick: 0.25, bristle: 1, streaks: 1.8, gaps: 0.2, pick: 0.03, run: 0.02, displace: 0.7, ridge: 0, grain: 1, contact: 0.42, gloss: 0.25, taperIn: 0.3, taperOut: 0.8, taperW: 0.15, minSizeP: 0.7 }),
+    [40, 6, 240], { shape: Shape.Flat, aspect: 0.4, hardness: 0.8, spacing: 0.04, coverage: 0.75, thick: 0.25, bristle: 1, streaks: 1.8, gaps: 0.2, pick: 0.03, run: 0.02, displace: 0.7, ridge: 0, grain: 1, contact: 0.42, gloss: 0.25, taperIn: 0.3, taperOut: 0.8, taperW: 0.15, minSizeP: 0.7, level: 0 }),
   wash: b('wash', 'Watercolour wash', 'watercolor',
     'Large soft watercolour mop: transparent washes that flow, bleed wet-in-wet, granulate and dry with darker edges. Layer washes for glazes.',
     [120, 20, 600], { kind: 'water', shape: Shape.Round, hardness: 0.92, spacing: 0.08, coverage: 0.9, thick: 0, displace: 0, bristle: 0.12, pick: 0, run: 0.004, water: 1.0, conc: 0.85, evap: 0.22, gran: 0.6, gloss: 0, wet: 0, taperIn: 0.3, taperOut: 0.5, minSizeP: 0.6 }),
@@ -178,8 +190,8 @@ export const BRUSHES: Record<BrushId, BrushParams> = {
     'Airbrush / soft spray: smooth gradients and glows with no texture; build up gradually.',
     [80, 6, 600], { kind: 'direct', shape: Shape.Soft, hardness: 0, spacing: 0.07, coverage: 0.45, thick: 0.2, displace: 0.45, bristle: 0, ragged: 0, pick: 0, run: 0, scrape: 0, ridge: 0, contact: 1, gloss: 0.1, wet: 0, taperIn: 0, taperOut: 0, minSizeP: 0.8, sizeP: 0.5, flowP: 1.2, lift: 0 }),
   blender: b('blender', 'Blender', 'none',
-    'Clean soft blending brush: adds no paint, smears and softens wet paint (and charcoal) along the stroke. Has no effect on dry paint.',
-    [36, 4, 240], { shape: Shape.Round, hardness: 0.45, spacing: 0.04, coverage: 0.85, thick: 0, displace: 0.55, wetOnly: 1, bristle: 0.45, streaks: 1.2, pick: 2.2, run: 2.0, clump: 0.2, scrape: 0, ridge: 0.05, taperIn: 0.5, taperOut: 0.8, minSizeP: 0.6, jitter: 0, unmix: 0.3 }),
+    'Clean soft blending brush: adds no paint, smears wet paint (and charcoal) along the stroke and softens it sideways; fades out at both ends. Has no effect on dry paint.',
+    [36, 4, 240], { shape: Shape.Round, hardness: 0.2, spacing: 0.04, coverage: 0.85, thick: 0, displace: 0.55, wetOnly: 1, bristle: 0.12, streaks: 1.2, pick: 1.4, run: 1.2, clump: 0.2, scrape: 0, ridge: 0.05, ragged: 0.04, taperIn: 0.9, taperOut: 1.2, taperW: 0.25, fade: 1, minSizeP: 0.6, jitter: 0, unmix: 0.3 }),
 };
 
 export const BRUSH_IDS = Object.keys(BRUSHES) as BrushId[];

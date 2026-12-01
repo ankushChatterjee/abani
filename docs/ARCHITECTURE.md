@@ -40,6 +40,8 @@ Research: `docs/research/color-mixing.md`, `docs/research/paint-simulation.md`.
    by optical depth, so thin transparent paint shows the ground through it and opaque paint hides it.
 4. **Brush carries paint**: per-bristle reservoir (64–128 texels) that picks up wet paint from a
    stroke-start snapshot (Chu et al.), mixes by Mixbox, depletes with distance.
+   After each oil stroke its wet paint levels (fine combing melts, broad ridges stay). Bristle noise is
+   fixed to the stroke, and edges are crisp over dry paint, soft into wet. See `docs/research/brush-uniformity.md`.
 5. **Watercolour**: a wet layer simulated only inside its bounding box — diffusion, edge darkening,
    granulation in paper valleys, evaporation; pigment settles into the same film on drying.
 6. **Display**: height = surface tooth (filled in by paint) + paint thickness → normals → soft raking
