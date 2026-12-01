@@ -734,7 +734,8 @@ class Engine implements PaintEngine {
     const fr = this.frameRect;
     fr.w = fr.h = 0;
     for (let k = k0; k < k1; k++) {
-      const o = k * DAB_STRIDE, r = d[o + D_R] * Math.max(1, j.v.brush.aspect) + 2;
+      // oil dabs read the paint level on a ring 1.5 radii out, so the snapshot has to reach that far
+      const o = k * DAB_STRIDE, r = d[o + D_R] * Math.max(1.6, j.v.brush.aspect) + 2;
       unionInto(fr, d[o + D_X] - r, d[o + D_Y] - r, d[o + D_X] + r, d[o + D_Y] + r);
     }
     clipRect(fr, this.spec.width, this.spec.height, 2);

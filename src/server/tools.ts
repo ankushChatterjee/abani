@@ -1,8 +1,12 @@
+import { seamHint } from './seams';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { APP_NAME, type BrushId, type PaintRequest, type Credit, type StudioInfo, type SurfaceId, type ToolName } from '../shared/protocol';
 import { INSTRUCTIONS, mediumGuide } from './guide';
 import { LONG_TIMEOUT_MS, PAINT_TIMEOUT_MS, type StudioHub } from './studio';
+
+/** Brush size assumed for the seam check when the call leaves size to the brush default. */
+const BRUSH_SIZE_FALLBACK = 24;
 
 const BRUSHES = [
   'round', 'flat', 'filbert', 'fan', 'palette_knife', 'dry_brush',
@@ -201,8 +205,10 @@ export function buildMcpServer(hub: StudioHub): McpServer {
         if (a.note !== undefined) req.note = a.note;
         if (a.stage !== undefined && a.stage.trim()) req.stage = a.stage.trim();
         const r = await hub.request('paint', req, PAINT_TIMEOUT_MS);
+        const hint = seamHint(req.strokes, req.size ?? BRUSH_SIZE_FALLBACK);
         return text(
-          `Queued ${r.queuedStrokes} stroke${r.queuedStrokes === 1 ? '' : 's'}; ${r.pendingStrokes} pending in total. Painting animates for observers; call view_canvas to see the result once it finishes.`,
+          `Queued ${r.queuedStrokes} stroke${r.queuedStrokes === 1 ? '' : 's'}; ${r.pendingStrokes} pending in total. Painting animates for observers; call view_canvas to see the result once it finishes.` +
+            (hint ? `\n${hint}` : ''),
         );
       }),
   );

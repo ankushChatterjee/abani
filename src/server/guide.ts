@@ -32,7 +32,8 @@ const OIL = `Paint handling, oil:
 - Keep plane changes visible on objects. Blend sparingly: at the turn of a form, a small blender in one tight zigzag across the border, out and back; then dry and restate the light and the dark. Never blend a whole form.
 - Strokes follow the form: round a sphere, along a stem, down a fold. A fold is a wedge that widens, one edge crisp.
 - Quiet backgrounds: six or more close tones, big flat, strokes sharing one lean (random angles look like basketweave), borders blended.
-- Contours: 8-12 points for an ellipse, run on a quarter turn past the start. Round tapers at low pressure; flat and filbert start blunt.
+- Contours: 8-12 points for an ellipse, run on a quarter turn past the start. Overlap stroke ends; never butt them. Round tapers at low pressure; flat and filbert start blunt.
+- To fix a mark on dry paint, cover it once with a wide, fully loaded brush in the surrounding colour, feathered past it; fresh paint fills the hollow. To remove a ridge, scrape first (knife, load under 0.1).
 - Airbrush shows from opacity 0.6 and pressure 0.6.`;
 
 const WATER = `Paint handling, watercolour:

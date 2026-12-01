@@ -26,6 +26,8 @@ const CHUNK = 32; // dabs per scan pass
 /** Levelling steps per stroke (even, so the result ends in the film) and rate (explicit scheme: stable below 1/32). */
 const LEVEL_STEPS = 10;
 const LEVEL_RATE = 0.0135;
+/** Share of a hollow that one covering pass fills. */
+const FILL = 1;
 /** Reservoir volume that counts as a normally (load 0.7) loaded bristle. */
 const LOAD_REF = 0.7;
 
@@ -37,12 +39,15 @@ layout(location=3) in vec4 iC; // alpha, thick, load, frac
 layout(location=4) in vec4 iD; // lift-off 0..1, touch-down 0..1, -, -
 uniform vec2 uSize;
 uniform float uAspect;
+uniform sampler2D uOm3;
+uniform int uFillOn;
 out vec2 vLocal;
 out vec2 vPix;
 out float vArc;
 flat out vec4 vB;
 flat out vec4 vC;
 flat out vec4 vD;
+flat out float vMean;
 void main(){
   vec2 t = iA.zw, n = vec2(-t.y, t.x);
   float r = iB.x;
@@ -54,6 +59,21 @@ void main(){
   // arc position of the pixel, not of the dab: all dabs covering a pixel see the same bristles there
   vArc = iB.z + local.x;
   vB = iB; vC = iC; vD = iD;
+  // The level of the paint around this dab, for filling hollows: the higher of the mean under the
+  // footprint and the mean on a ring just outside it, so a hollow narrower than the brush cannot pull
+  // its own reference down. Read from the stroke-start snapshot.
+  vMean = 0.0;
+  if (uFillOn == 1) {
+    ivec2 hi = ivec2(uSize) - 1;
+    float inner = texelFetch(uOm3, clamp(ivec2(iA.xy), ivec2(0), hi), 0).x, outer = 0.0;
+    for (int k = 0; k < 8; k++) {
+      float ang = float(k) * 0.7854;
+      vec2 dir = t * cos(ang) + n * sin(ang);
+      inner += texelFetch(uOm3, clamp(ivec2(iA.xy + dir * r * 0.6), ivec2(0), hi), 0).x;
+      outer += texelFetch(uOm3, clamp(ivec2(iA.xy + dir * r * 1.5), ivec2(0), hi), 0).x;
+    }
+    vMean = max(inner / 9.0, outer / 8.0);
+  }
   gl_Position = vec4(p / uSize * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
@@ -85,6 +105,7 @@ in float vArc;
 flat in vec4 vB;
 flat in vec4 vC;
 flat in vec4 vD;
+flat in float vMean;
 uniform sampler2D uOm3, uSurf, uProfile, uScan0, uScan1, uScan2;
 uniform vec2 uSize;
 uniform int uScanMode;              // 1: carried paint from scan rows, 0: own paint (never runs out)
@@ -94,7 +115,7 @@ uniform float uT, uDisplace, uWetOnly, uBristle, uStreaks, uGaps, uRidge, uScrap
 uniform float uGloss, uWet, uFill, uSeed, uCoverMul, uRagged, uCover, uLift;
 uniform sampler2D uShapeTex, uGrainTex;
 uniform int uUseShape, uUseGrain;
-uniform float uGrainScale, uGrainDepth, uHueJit, uCrisp;
+uniform float uGrainScale, uGrainDepth, uHueJit, uCrisp, uPool, uScrapePig;
 layout(location=0) out vec4 o0;
 layout(location=1) out vec4 o1;
 layout(location=2) out vec4 o2;
@@ -205,6 +226,11 @@ void main(){
   // Blender (uT == 0) lays down what it carries at the volume it carries.
   if (uT <= 0.0) tgt = 0.85 * clamp(loadF, 0.0, 1.2);
   vec4 P0 = K0 * tgt, P1 = K1 * tgt; float PS = S * tgt;
+  // Scraping: soft at the sides, so it never cuts a walled trench. A nearly empty knife scrapes paint
+  // off, pigment and all, back toward what lies beneath (real "scraping back").
+  float ms = m * (1.0 - smoothstep(0.5, 1.0, abs(vLocal.y)));
+  float scr = clamp(uScrape * ms * press, 0.0, 0.95);
+  disp = 1.0 - (1.0 - disp) * (1.0 - scr * uScrapePig * (1.0 - smoothstep(0.15, 0.6, loadF)));
   o0 = vec4(P0.xyz * a, disp);
   o1 = vec4(P0.w * a, P1.xy * a, disp);
   o2 = vec4(P1.zw * a, PS * a, disp);
@@ -217,8 +243,11 @@ void main(){
   float chord = (uShape == ${Shape.Flat} || uShape == ${Shape.Knife}) ? 1.0 : sqrt(max(1.0 - vLocal.y * vLocal.y, 0.12));
   float add = vC.y * m * bristle * contact * flowL * (1.0 + 0.3 * sAmt * (prof - 0.5)) * (0.85 + 0.3 * lf) * mix(1.0, min(loadF, 1.45), 0.3) / chord;
   add += uRidge * vC.y * rim * contact * min(loadF, 1.5) * 2.0;
+  // Fresh paint runs into hollows before it sets: a loaded, covering stroke brings dips (a scrape, a seam,
+  // an old groove) part of the way up to the level around them. Per pass this adds ~uPool of the deficit.
+  add += uPool * max(vMean - dOld, 0.0) * (vC.y / max(uT, 1e-3)) * m * flowL * min(loadF, 1.0) / chord;
   // brushing through wet paint moves it around rather than piling it up
-  float a3 = clamp(uScrape * m * press + 0.5 * a * wf * (1.0 - uWetOnly), 0.0, 0.95);
+  float a3 = clamp(scr + 0.5 * a * wf * (1.0 - uWetOnly), 0.0, 0.95);
   float slab = uT * clamp(loadF, 0.0, 1.5) * 0.7 * (0.7 + 0.6 * vnoise1(vArc * 0.02 + across * 3.0 + uSeed * 9.0));
   float dSrc = add + a3 * slab * (1.0 - rim);
   o3 = vec4(dSrc, dSrc * uWet, dSrc * uGloss, a3);
@@ -558,6 +587,11 @@ export class PaintPass {
     gl.uniform1f(u.uGrainScale, br.grainScale);
     gl.uniform1f(u.uGrainDepth, br.grainDepth);
     gl.uniform1f(u.uHueJit, br.hueJitter);
+    // only a covering oil pass pools into hollows; glazes and thin passes follow the surface
+    const cover = Math.min(1, Math.max(0, (su.cover - 0.4) / 0.5));
+    gl.uniform1f(u.uPool, scanMode && br.thick > 0 && br.wetOnly < 0.5 ? FILL * cover * cover * (3 - 2 * cover) : 0);
+    gl.uniform1i(u.uFillOn, scanMode && br.thick > 0 ? 1 : 0);
+    gl.uniform1f(u.uScrapePig, br.scrape >= 0.3 ? 1 : 0);
     gl.uniform1f(u.uCrisp, scanMode && br.wetOnly < 0.5 ? 1 : 0);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);

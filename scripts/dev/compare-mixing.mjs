@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Renders the fixed scenes in src/renderer/engine/compare.ts on the real GPU and saves PNGs.
-//   node scripts/dev/compare-mixing.mjs OUT_DIR [--scene name,name] [--src RENDERER_DIR] [--bench]
+//   node scripts/dev/compare-mixing.mjs OUT_DIR [--scene name,name] [--src RENDERER_DIR] [--check] [--bench]
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(${JSON.stringify(out)}, n + '.png'), Buffer.from(await js('compare.shoot(' + JSON.stringify(n) + ')'), 'base64'));
       console.log('saved', n);
     }
+    if (${args.includes('--check')}) console.log([...(await js('compare.checks()')), ...(await js('compare.repairs()'))].join('\\n'));
     if (${args.includes('--bench')}) console.log('bench', JSON.stringify(await js('compare.bench()')));
     app.exit(0);
   } catch (e) { console.error(e); app.exit(1); }

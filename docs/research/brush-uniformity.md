@@ -57,6 +57,9 @@ Built engine, same areas: 0.77/1.27, 0.91/1.28, 0.46/0.56 (fine noise -51/-51/-4
 - **P.** `varyPaint` changes tint strength and warm/cool balance in the pigment concentrations, mass unchanged.
 - **M, X.** Blender: soft low-contrast tip that deposits a Gaussian of neighbouring bristles and fades to nothing at its ends (`fade`).
 
+Checks: `node scripts/dev/compare-mixing.mjs OUT --check` (undo restores the film exactly for every oil brush and the blender;
+animated playback gives the same film as instant).
+
 ## Not built, worth doing next
 
 - **Separate dry layer** (IMPaSTo: one wet layer over dry layers). The real cure for 4: stroke *ends* still blush pink in

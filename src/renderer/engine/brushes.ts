@@ -169,7 +169,7 @@ export const BRUSHES: Record<BrushId, BrushParams> = {
     'Fan brush with sparse separated bristles: grass, foliage, hair, fur and soft feathered blending.',
     [60, 10, 300], { shape: Shape.Fan, aspect: 0.16, hardness: 0.55, spacing: 0.03, coverage: 0.97, thick: 0.5, bristle: 1, streaks: 0.55, gaps: 0.5, pick: 0.08, run: 0.03, displace: 0.6, ridge: 0.08, gloss: 0.45, taperIn: 0.3, taperOut: 0.6, taperW: 0.2, minSizeP: 0.75 }),
   palette_knife: b('palette_knife', 'Palette knife', 'oil',
-    'Steel palette knife: lays thick flat impasto slabs with hard edges and ridges, marbles colours, scrapes when lightly loaded.',
+    'Steel palette knife: lays thick flat impasto slabs with hard edges and ridges, marbles colours. Nearly empty (load under 0.1) it scrapes paint back off toward the layer beneath.',
     [48, 8, 240], { shape: Shape.Knife, aspect: 0.22, hardness: 1, spacing: 0.025, coverage: 0.995, thick: 2.4, displace: 0.95, bristle: 0.03, streaks: 0.2, pick: 0.35, run: 0.012, clump: 0.03, scrape: 0.5, ridge: 0.35, ragged: 0.1, contact: 0.75, gloss: 0.85, taperIn: 0.1, taperOut: 0.2, taperW: 0, minSizeP: 0.85, sizeP: 0.4, jitter: 0.06, unmix: 0.95, lift: 0.35, level: 0.4 }),
   dry_brush: b('dry_brush', 'Dry brush', 'oil',
     'Nearly dry bristle brush: broken colour that only catches the peaks of the canvas tooth. Scumbling, texture, highlights on rough surfaces.',
